@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tiny Weather — No API Key</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 600px at 20% -10%, #1f2937, transparent),
+                  radial-gradient(800px 500px at 120% -10%, #0ea5e9, transparent),
+                  var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 16px;
+      padding: 16px;
+    }
+    header, footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 1100px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    header h1 { font-size: clamp(1.2rem, 2vw, 1.6rem); margin: 0; font-weight: 700; }
+    header .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .search {
+      display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.06);
+      padding: 10px 12px; border-radius: var(--radius); backdrop-filter: blur(8px);
+    }
+    .search input { background: transparent; border: none; outline: none; color: var(--text); width: 220px; }
+    .search button, .pill {
+      background: linear-gradient(135deg, #1f2937, #0f172a);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text); padding: 10px 14px; border-radius: 999px; cursor: pointer; font-weight: 600;
+    }
+    .search button:hover, .pill:hover { filter: brightness(1.1); }
+    .grid { max-width: 1100px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 880px) { .grid { grid-template-columns: 1.1fr 1fr; } }
+
+    .card { background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius); padding: 16px; }
+    .location-row { display:flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
+    .loc { font-weight: 700; font-size: 1.1rem; }
+    .muted { color: var(--muted); }
+
+    .current { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+    .current .emoji { font-size: 58px; line-height: 1; }
+    .current .temp { font-size: 44px; font-weight: 800; }
+
+    .meta { display:flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+    .chip { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 6px 10px; }
+
+    .daily { display:grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+    @media (max-width: 720px) { .daily { grid-template-columns: repeat(3, 1fr); } }
+    .dcard { text-align:center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 10px; }
+    .dcard .d { font-weight: 700; }
+    .dcard .e { font-size: 28px; }
+
+    .hourly { display:flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+    .hcard { min-width: 70px; text-align: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px; }
+
+    .hidden { display:none; }
+    .error { color: var(--danger); font-weight: 600; }
+    .link { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌤️ Tiny Weather <span class="muted">(Open‑Meteo • no API key)</span></h1>
+    <div class="controls">
+      <form id="searchForm" class="search" autocomplete="off">
+        <input id="q" type="text" placeholder="Search city (e.g., Toronto)" />
+        <button type="submit">Search</button>
+      </form>
+      <button id="geoBtn" class="pill">📍 Use my location</button>
+      <button id="unitBtn" class="pill" title="Toggle °C/°F">°C</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card" id="currentCard">
+      <div class="location-row">
+        <div>
+          <div class="loc" id="locName">—</div>
+          <div class="muted" id="locMeta">—</div>
+        </div>
+        <div class="muted" id="updatedAt">—</div>
+      </div>
+      <div class="current">
+        <div class="emoji" id="curEmoji">⛅</div>
+        <div>
+          <div class="temp" id="curTemp">—</div>
+          <div class="muted" id="curDesc">—</div>
+          <div class="meta">
+            <div class="chip" id="curFeels">Feels like —</div>
+            <div class="chip" id="curWind">Wind —</div>
+            <div class="chip" id="curHum">Humidity —</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0">7‑day Forecast</h3>
+      <div class="daily" id="daily"></div>
+      <p class="muted" style="margin-top:8px">Source: <a class="link" href="https://open-meteo.com/" target="_blank" rel="noreferrer noopener">Open‑Meteo</a></p>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+      <h3 style="margin-top:0">Next 24 hours</h3>
+      <div class="hourly" id="hourly"></div>
+    </section>
+
+    <section class="card hidden" id="resultsCard">
+      <h3 style="margin-top:0">Pick a location</h3>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <footer>
+    <small class="muted">Built for you — works in any modern browser. No framework, no key. 💙</small>
+    <small><a class="link" href="https://open-meteo.com/" target="_blank" rel="noreferrer noopener">Open‑Meteo API</a> • <a class="link" href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer noopener">Geocoding</a></small>
+  </footer>
+
+  <script>
+    const geocodeURL = (q) => `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`;
+    const forecastURL = ({lat, lon, unit}) => {
+      const tempUnit = unit === 'f' ? 'fahrenheit' : 'celsius';
+      const windUnit = unit === 'f' ? 'mph' : 'kmh';
+      return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}&timezone=auto`;
+    };
+
+    const state = {
+      unit: 'c',
+      place: null,
+      data: null,
+    };
+
+    const unitBtn = document.getElementById('unitBtn');
+    const geoBtn = document.getElementById('geoBtn');
+    const searchForm = document.getElementById('searchForm');
+    const qInput = document.getElementById('q');
+
+    const locName = document.getElementById('locName');
+    const locMeta = document.getElementById('locMeta');
+    const updatedAt = document.getElementById('updatedAt');
+
+    const curEmoji = document.getElementById('curEmoji');
+    const curTemp = document.getElementById('curTemp');
+    const curDesc = document.getElementById('curDesc');
+    const curFeels = document.getElementById('curFeels');
+    const curWind = document.getElementById('curWind');
+    const curHum  = document.getElementById('curHum');
+
+    const dailyEl = document.getElementById('daily');
+    const hourlyEl = document.getElementById('hourly');
+
+    const resultsCard = document.getElementById('resultsCard');
+    const resultsEl = document.getElementById('results');
+
+    const WMO = {
+      0:  ["Clear sky", "☀️"],
+      1:  ["Mainly clear", "🌤️"],
+      2:  ["Partly cloudy", "⛅"],
+      3:  ["Overcast", "☁️"],
+      45: ["Fog", "🌫️"],
+      48: ["Depositing rime fog", "🌫️"],
+      51: ["Light drizzle", "🌦️"],
+      53: ["Drizzle", "🌦️"],
+      55: ["Heavy drizzle", "🌧️"],
+      56: ["Freezing drizzle", "🌧️"],
+      57: ["Heavy freezing drizzle", "🌧️"],
+      61: ["Light rain", "🌧️"],
+      63: ["Rain", "🌧️"],
+      65: ["Heavy rain", "🌧️"],
+      66: ["Freezing rain", "🌧️"],
+      67: ["Heavy freezing rain", "🌧️"],
+      71: ["Light snow", "🌨️"],
+      73: ["Snow", "🌨️"],
+      75: ["Heavy snow", "❄️"],
+      77: ["Snow grains", "🌨️"],
+      80: ["Light showers", "🌦️"],
+      81: ["Showers", "🌦️"],
+      82: ["Heavy showers", "🌧️"],
+      85: ["Snow showers", "🌨️"],
+      86: ["Heavy snow showers", "❄️"],
+      95: ["Thunderstorm", "⛈️"],
+      96: ["Thunderstorm (hail)", "⛈️"],
+      99: ["Thunderstorm (heavy hail)", "⛈️"],
+    };
+
+    function fmtTemp(v, unit=state.unit){
+      if (v == null) return '—';
+      return `${Math.round(v)}°${unit.toUpperCase()}`;
+    }
+
+    function dayName(iso){
+      return new Date(iso).toLocaleDateString(undefined, { weekday: 'short' });
+    }
+    function hour(iso){
+      return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric' });
+    }
+
+    function setUnit(u){
+      state.unit = u;
+      unitBtn.textContent = `°${u.toUpperCase()}`;
+      if (state.place) fetchAndRender(state.place);
+    }
+
+    unitBtn.addEventListener('click', () => setUnit(state.unit === 'c' ? 'f' : 'c'));
+
+    searchForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = qInput.value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(geocodeURL(q));
+        const json = await res.json();
+        const results = json.results || [];
+        if (!results.length) {
+          resultsCard.classList.remove('hidden');
+          resultsEl.innerHTML = `<p class="error">No matches for "${q}"</p>`;
+          return;
+        }
+        resultsCard.classList.remove('hidden');
+        resultsEl.innerHTML = results.map((r,i) => {
+          const meta = [r.admin1, r.country_code].filter(Boolean).join(', ');
+          return `<div class="dcard" style="text-align:left; cursor:pointer" data-i="${i}">
+                    <div style="font-weight:700">${r.name}</div>
+                    <div class="muted">${meta} • ${r.latitude.toFixed(2)}, ${r.longitude.toFixed(2)}</div>
+                  </div>`;
+        }).join('');
+        resultsEl.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', () => {
+          const r = results[+el.getAttribute('data-i')];
+          state.place = { name: r.name, admin1: r.admin1, country: r.country_code, lat: r.latitude, lon: r.longitude };
+          resultsCard.classList.add('hidden');
+          fetchAndRender(state.place);
+        }));
+      } catch (err) {
+        resultsCard.classList.remove('hidden');
+        resultsEl.innerHTML = `<p class="error">Search failed. Check your connection.</p>`;
+      }
+    });
+
+    geoBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('Geolocation not supported by your browser.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude.toFixed(4);
+        const lon = pos.coords.longitude.toFixed(4);
+        state.place = { name: 'My location', admin1: '', country: '', lat, lon };
+        resultsCard.classList.add('hidden');
+        fetchAndRender(state.place);
+      }, (err) => {
+        alert('Failed to get location: ' + err.message);
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+
+    async function fetchAndRender(place){
+      const url = forecastURL({ lat: place.lat, lon: place.lon, unit: state.unit });
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Bad response');
+        const data = await res.json();
+        state.data = data;
+        render(place, data);
+      } catch (e) {
+        curDesc.textContent = 'Failed to load weather.';
+      }
+    }
+
+    function render(place, data){
+      const tz = data.timezone;
+      const cur = data.current || {};
+      const daily = data.daily || {};
+      const hourly = data.hourly || {};
+
+      const [desc, emoji] = WMO[cur.weather_code] || ["—", "⛅"]; 
+
+      locName.textContent = place.name;
+      locMeta.textContent = [place.admin1, place.country].filter(Boolean).join(', ') || tz || '—';
+      updatedAt.textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+      curEmoji.textContent = emoji;
+      curTemp.textContent = fmtTemp(cur.temperature_2m);
+      curDesc.textContent = desc;
+      curFeels.textContent = `Feels like ${fmtTemp(cur.apparent_temperature)}`;
+      curWind.textContent  = `Wind ${Math.round(cur.wind_speed_10m || 0)} ${state.unit==='f'?'mph':'km/h'}`;
+      curHum.textContent   = `Humidity ${Math.round(cur.relative_humidity_2m || 0)}%`;
+
+      // Daily
+      dailyEl.innerHTML = '';
+      if (daily.time && daily.time.length) {
+        daily.time.slice(0,7).forEach((d, i) => {
+          const code = daily.weather_code?.[i];
+          const [dDesc, dEmoji] = WMO[code] || ["—", "⛅"]; 
+          const hi = daily.temperature_2m_max?.[i];
+          const lo = daily.temperature_2m_min?.[i];
+          const el = document.createElement('div');
+          el.className = 'dcard';
+          el.innerHTML = `<div class="d">${dayName(d)}</div>
+                          <div class="e">${dEmoji}</div>
+                          <div class="muted" style="min-height:1.2em">${dDesc}</div>
+                          <div style="font-weight:700">${fmtTemp(hi)} / ${fmtTemp(lo)}</div>`;
+          dailyEl.appendChild(el);
+        });
+      }
+
+      // Hourly next 24
+      hourlyEl.innerHTML = '';
+      if (hourly.time && hourly.time.length) {
+        const now = Date.now();
+        const items = hourly.time.map((t, i) => ({ t, i, ts: new Date(t).getTime() }))
+                                 .filter(x => x.ts >= now - 30*60*1000) // include current hour
+                                 .slice(0, 24);
+        items.forEach(({t,i}) => {
+          const hTemp = hourly.temperature_2m?.[i];
+          const code = hourly.weather_code?.[i];
+          const e = (WMO[code] || ["", "⛅"]) [1];
+          const card = document.createElement('div');
+          card.className = 'hcard';
+          card.innerHTML = `<div class="muted">${hour(t)}</div>
+                            <div style="font-size:22px">${e}</div>
+                            <div style="font-weight:700">${fmtTemp(hTemp)}</div>`;
+          hourlyEl.appendChild(card);
+        });
+      }
+    }
+
+    // Start with a sensible default (falls back if geolocation denied)
+    (async function init(){
+      try {
+        // Quick default: Toronto
+        const r = await (await fetch(geocodeURL('Toronto'))).json();
+        const best = r.results?.[0];
+        if (best) {
+          state.place = { name: best.name, admin1: best.admin1, country: best.country_code, lat: best.latitude, lon: best.longitude };
+          fetchAndRender(state.place);
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
