@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tiny Weather — No API Key</title>
+  <title>Tiny Weather</title>
   <style>
     :root {
       --bg: #0b1220;
@@ -87,7 +87,7 @@
     <h1>🌤️ Tiny Weather <span class="muted">(Open‑Meteo)</span></h1>
     <div class="controls">
       <form id="searchForm" class="search" autocomplete="off">
-        <input id="q" type="text" placeholder="Search city (e.g., Toronto)" />
+        <input id="q" type="text" placeholder="Search city (e.g., Memphis)" />
         <button type="submit">Search</button>
       </form>
       <button id="geoBtn" class="pill">📍 Use my location</button>
@@ -136,7 +136,6 @@
   </main>
 
   <footer>
-    <small class="muted">Built for you — works in any modern browser. No framework, no key. 💙</small>
     <small><a class="link" href="https://open-meteo.com/" target="_blank" rel="noreferrer noopener">Open‑Meteo API</a> • <a class="link" href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer noopener">Geocoding</a></small>
   </footer>
 
@@ -350,8 +349,8 @@
     // Start with a sensible default (falls back if geolocation denied)
     (async function init(){
       try {
-        // Quick default: Toronto
-        const r = await (await fetch(geocodeURL('Toronto'))).json();
+        // Quick default: Memphis
+        const r = await (await fetch(geocodeURL('Memphis'))).json();
         const best = r.results?.[0];
         if (best) {
           state.place = { name: best.name, admin1: best.admin1, country: best.country_code, lat: best.latitude, lon: best.longitude };
